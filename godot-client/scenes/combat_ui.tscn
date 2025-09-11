@@ -1,0 +1,87 @@
+[gd_scene load_steps=5 format=3 uid="uid://combat_ui_scene"]
+
+[ext_resource type="Script" path="res://scripts/combat_ui.gd" id="1"]
+[ext_resource type="FontFile" uid="uid://default_font" path="res://assets/fonts/default.ttf" id="2"]
+[ext_resource type="Texture2D" uid="uid://health_bar" path="res://assets/ui/health_bar.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://ui_background" path="res://assets/ui/panel_background.png" id="4"]
+
+[node name="CombatUI" type="CanvasLayer"]
+script = ExtResource("1")
+
+[node name="HealthBar" type="TextureProgressBar" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -220
+offset_top = 10
+offset_right = -20
+offset_bottom = 40
+grow_horizontal = 0
+value = 100
+texture_progress = ExtResource("3")
+
+[node name="HealthLabel" type="Label" parent="HealthBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "100/100 HP"
+horizontal_alignment = 1
+vertical_alignment = 1
+font = ExtResource("2")
+
+[node name="CombatPanel" type="Panel" parent="."]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -150
+offset_top = -120
+offset_right = 150
+offset_bottom = -20
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxTexture")
+
+[node name="CombatLabel" type="Label" parent="CombatPanel"]
+offset_left = 10
+offset_top = 10
+offset_right = 290
+offset_bottom = 30
+text = "In Combat!"
+horizontal_alignment = 1
+font = ExtResource("2")
+
+[node name="TargetInfo" type="Label" parent="CombatPanel"]
+offset_left = 10
+offset_top = 35
+offset_right = 290
+offset_bottom = 55
+text = "Target: Monster (50/50 HP)"
+horizontal_alignment = 1
+font = ExtResource("2")
+
+[node name="AttackButton" type="Button" parent="CombatPanel"]
+offset_left = 60
+offset_top = 65
+offset_right = 140
+offset_bottom = 85
+text = "Attack"
+
+[node name="FleeButton" type="Button" parent="CombatPanel"]
+offset_left = 150
+offset_top = 65
+offset_right = 230
+offset_bottom = 85
+text = "Flee"
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture"]
+texture = ExtResource("4")
+modulate_color = Color(0.9, 0.3, 0.3, 0.9)
+
+[connection signal="pressed" from="CombatPanel/AttackButton" to="." method="_on_attack_pressed"]
+[connection signal="pressed" from="CombatPanel/FleeButton" to="." method="_on_flee_pressed"]

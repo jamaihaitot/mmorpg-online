@@ -1,0 +1,79 @@
+extends CharacterBody2D
+
+# Player movement script
+# Handles player input, movement, and server synchronization
+
+@export var speed: float = 200.0
+@export var player_id: int = 1
+
+var target_position: Vector2
+var is_moving: bool = false
+var spacetimedb_client
+
+func _ready():
+	# Initialize Spacetimedb connection
+	spacetimedb_client = get_node("/root/SpacetimedbClient")
+	target_position = position
+
+func _physics_process(delta):
+	# Handle input
+	var input_direction = Vector2.ZERO
+
+	if Input.is_action_pressed("ui_right"):
+		input_direction.x += 1
+	if Input.is_action_pressed("ui_left"):
+		input_direction.x -= 1
+	if Input.is_action_pressed("ui_down"):
+		input_direction.y += 1
+	if Input.is_action_pressed("ui_up"):
+		input_direction.y -= 1
+
+	# Normalize diagonal movement
+	if input_direction != Vector2.ZERO:
+		input_direction = input_direction.normalized()
+
+	# Calculate movement
+	var movement = input_direction * speed * delta
+
+	# Move the character
+	if movement != Vector2.ZERO:
+		velocity = movement
+		move_and_slide()
+
+		# Send position update to server
+		send_position_to_server()
+
+func _input(event):
+	# Handle mouse/touch input for movement
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			target_position = get_global_mouse_position()
+			is_moving = true
+			move_to_target()
+
+func move_to_target():
+	if is_moving and position.distance_to(target_position) > 5:
+		var direction = (target_position - position).normalized()
+		velocity = direction * speed
+		move_and_slide()
+
+		# Send position update to server
+		send_position_to_server()
+	else:
+		is_moving = false
+		velocity = Vector2.ZERO
+
+func send_position_to_server():
+	if spacetimedb_client:
+		var position_data = {
+			"player_id": player_id,
+			"x": position.x,
+			"y": position.y
+		}
+		spacetimedb_client.send_reducer("move_player", position_data)
+
+func set_position_from_server(x: float, y: float):
+	position = Vector2(x, y)
+
+func _on_ready():
+	print("Player movement script ready")
