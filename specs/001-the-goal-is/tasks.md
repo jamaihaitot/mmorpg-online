@@ -46,30 +46,30 @@
 
 ## Phase 3.1: Setup
 
-- [ ] T001 Create Godot project structure in godot-client/
-- [ ] T002 Create Spacetimedb module structure in spacetimedb-server/
-- [ ] T003 [P] Configure Godot project settings and export templates
-- [ ] T004 [P] Initialize Rust project with Spacetimedb dependencies
-- [ ] T005 [P] Set up testing frameworks (GUT for Godot, cargo test for Rust)
+- [x] T001 Create Godot project structure in godot-client/
+- [x] T002 Create Spacetimedb module structure in spacetimedb-server/
+- [x] T003 [P] Configure Godot project settings and export templates
+- [x] T004 [P] Initialize Rust project with Spacetimedb dependencies
+- [x] T005 [P] Set up testing frameworks (GUT for Godot, cargo test for Rust)
 
 ## Phase 3.2: Tests First (TDD) ⚠️ MUST COMPLETE BEFORE 3.3
 
 **CRITICAL: These tests MUST be written and MUST FAIL before ANY implementation**
 
-- [ ] T006 [P] Contract test for player movement reducers in spacetimedb-server/tests/test_player_movement.rs
-- [ ] T007 [P] Contract test for group management reducers in spacetimedb-server/tests/test_group_management.rs
-- [ ] T008 [P] Contract test for combat system reducers in spacetimedb-server/tests/test_combat_system.rs
-- [ ] T009 [P] Contract test for world generation reducers in spacetimedb-server/tests/test_world_generation.rs
-- [ ] T010 [P] Integration test for basic player setup and movement in godot-client/tests/test_player_setup.gd
-- [ ] T011 [P] Integration test for cooperative combat in godot-client/tests/test_cooperative_combat.gd
-- [ ] T012 [P] Integration test for voice chat communication in godot-client/tests/test_voice_chat.gd
-- [ ] T013 [P] Integration test for procedural world generation in godot-client/tests/test_world_generation.gd
-- [ ] T014 [P] Integration test for PvP in coliseum in godot-client/tests/test_pvp_coliseum.gd
-- [ ] T015 [P] Integration test for skill balance in godot-client/tests/test_skill_balance.gd
+- [x] T006 [P] Contract test for player movement reducers in spacetimedb-server/tests/test_player_movement.rs
+- [x] T007 [P] Contract test for group management reducers in spacetimedb-server/tests/test_group_management.rs
+- [x] T008 [P] Contract test for combat system reducers in spacetimedb-server/tests/test_combat_system.rs
+- [x] T009 [P] Contract test for world generation reducers in spacetimedb-server/tests/test_world_generation.rs
+- [x] T010 [P] Integration test for basic player setup and movement in godot-client/tests/test_player_setup.gd
+- [x] T011 [P] Integration test for cooperative combat in godot-client/tests/test_cooperative_combat.gd
+- [x] T012 [P] Integration test for voice chat communication in godot-client/tests/test_voice_chat.gd
+- [x] T013 [P] Integration test for procedural world generation in godot-client/tests/test_world_generation.gd
+- [x] T014 [P] Integration test for PvP in coliseum in godot-client/tests/test_pvp_coliseum.gd
+- [x] T015 [P] Integration test for skill balance in godot-client/tests/test_skill_balance.gd
 
 ## Phase 3.3: Core Implementation (ONLY after tests are failing)
 
-- [ ] T016 [P] Player table in spacetimedb-server/src/tables/player.rs
+- [x] T016 [P] Player table in spacetimedb-server/src/tables/player.rs
 - [ ] T017 [P] Monster table in spacetimedb-server/src/tables/monster.rs
 - [ ] T018 [P] Humanoid table in spacetimedb-server/src/tables/humanoid.rs
 - [ ] T019 [P] World table in spacetimedb-server/src/tables/world.rs

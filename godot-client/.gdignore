@@ -1,0 +1,25 @@
+# This file tells Godot which files to ignore in the .godot directory
+# Most of these are automatically generated and don't need to be tracked
+
+# Editor specific
+editor/
+editor_data/
+
+# Import cache
+imported/
+.import/
+
+# Shader cache  
+shader_cache/
+
+# Script cache
+global_script_class_cache.cfg
+
+# Scene groups cache
+scene_groups_cache.cfg
+
+# UID cache
+uid_cache.bin
+
+# Temporary files
+*.tmp

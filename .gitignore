@@ -1,0 +1,76 @@
+# === Godot ===
+# Godot 4+ specific ignores
+.godot/
+.godot_backup/
+
+# Godot-specific
+*.tmp
+.import/
+export.cfg
+export_presets.cfg
+.mono/
+data_*/
+mono_crash.*
+
+# === Rust / SpacetimeDB ===
+# Rust
+target/
+**/*.rs.bk
+*.orig
+Cargo.lock
+
+# SpacetimeDB specific
+*.bsatn
+*.so
+*.dll
+*.dylib
+
+# === General Development ===
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*~
+
+# IDEs & Editors  
+.vscode/settings.json
+.vscode/tasks.json  
+.vscode/launch.json
+.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.backup
+
+# Build artifacts
+build/
+dist/
+out/
+
+# Environment files
+.env
+.env.local
+.env.production
+.env.test
+
+# === Project specific ===
+# Validation scripts
+validate_*.ps1
+validate_*.sh
+
+# Memory/notes (keep in repo for now but could exclude if desired)
+# memory/
