@@ -27,9 +27,9 @@ func test_terrain_generation():
 	# Test procedural terrain generation
 	var world = get_node("/root/Main/World")
 
-	# Generate terrain with a seed
-	var seed = 12345
-	var result = world.generate_terrain(seed)
+	# Generate terrain with a world_seed (renamed to avoid shadowing built-in seed function)
+	var world_seed = 12345
+	var result = world.generate_terrain(world_seed)
 
 	# This test will fail because terrain generation isn't implemented
 	assert_true(result, "Terrain should generate successfully")
@@ -52,8 +52,8 @@ func test_world_persistence():
 	var world = get_node("/root/Main/World")
 
 	# Generate world
-	var seed = 54321
-	world.generate_terrain(seed)
+	var world_seed = 54321 # Renamed to avoid shadowing built-in seed function
+	world.generate_terrain(world_seed)
 
 	# Save world state
 	var saved_state = world.get_world_state()

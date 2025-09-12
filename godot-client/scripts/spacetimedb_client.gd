@@ -303,9 +303,9 @@ func send_database_init():
 	send_message(init_message)
 	
 	# Subscribe to essential tables after database init
-	await get_tree().create_timer(1.0).timeout  # Wait a moment for init to process
+	await get_tree().create_timer(1.0).timeout # Wait a moment for init to process
 	subscribe_to_table("players")
-	subscribe_to_table("monsters")  
+	subscribe_to_table("monsters")
 	subscribe_to_table("worlds")
 	print("Subscribed to essential tables")
 

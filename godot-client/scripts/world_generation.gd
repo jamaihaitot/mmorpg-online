@@ -44,8 +44,8 @@ func on_world_generated(world_data: Dictionary):
 		spawn_entities(world_data.entities)
 
 func generate_terrain(terrain_data: PackedByteArray):
-	var tiles_wide = world_width / tile_size
-	var tiles_high = world_height / tile_size
+	var tiles_wide = int(world_width / float(tile_size)) # Use float division and convert to int
+	var tiles_high = int(world_height / float(tile_size)) # Use float division and convert to int
 
 	for y in range(tiles_high):
 		for x in range(tiles_wide):
@@ -123,9 +123,9 @@ func clear_terrain():
 			entity.queue_free()
 	entities.clear()
 
-func get_tile_at_position(position: Vector2) -> String:
-	var tile_x = int(position.x / tile_size)
-	var tile_y = int(position.y / tile_size)
+func get_tile_at_position(world_position: Vector2) -> String:
+	var tile_x = int(world_position.x / tile_size)
+	var tile_y = int(world_position.y / tile_size)
 	var tile_key = Vector2i(tile_x, tile_y)
 
 	if terrain_tiles.has(tile_key):
@@ -144,8 +144,8 @@ func get_tile_type_from_sprite(sprite: Sprite2D) -> String:
 		return "mountain"
 	return "unknown"
 
-func is_position_walkable(position: Vector2) -> bool:
-	var tile_type = get_tile_at_position(position)
+func is_position_walkable(world_position: Vector2) -> bool:
+	var tile_type = get_tile_at_position(world_position)
 	return tile_type != "water" and tile_type != "mountain"
 
 func get_world_bounds() -> Rect2:

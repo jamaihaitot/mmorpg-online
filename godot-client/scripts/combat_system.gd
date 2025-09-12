@@ -25,7 +25,7 @@ func _ready():
 	state_sync_manager.connect("monster_state_updated", Callable(self, "_on_entity_state_updated"))
 	state_sync_manager.connect("humanoid_state_updated", Callable(self, "_on_entity_state_updated"))
 
-func _process(delta):
+func _process(_delta):
 	# Update attack cooldown
 	if Time.get_time_dict_from_system()["hour"] - last_attack_time < attack_cooldown:
 		return

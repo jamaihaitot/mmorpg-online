@@ -1,0 +1,19 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run Godot Client Tests",
+			"type": "shell",
+			"command": "godot --headless --script res://scripts/test_runner.gd",
+			"isBackground": false,
+			"group": "test"
+		},
+		{
+			"label": "Run MMORPG Client (Live Server)",
+			"type": "shell",
+			"command": "$env:SPACETIMEDB_URL = \"wss://spacetimedb.com/ws\"; $env:SPACETIMEDB_DB = \"c2001b386837d9849c08c968cd77a8f75c8610edb7ac80f27c8a3683c70b7a6e\"; godot --verbose res://project.godot",
+			"isBackground": true,
+			"group": "run"
+		}
+	]
+}

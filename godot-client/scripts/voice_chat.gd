@@ -16,7 +16,7 @@ signal participant_left(participant_id: int)
 
 var spacetimedb_client
 var current_channel: String = ""
-var is_connected: bool = false
+var voice_connection_state: bool = false # Renamed to avoid conflicts
 var is_muted: bool = false
 var is_deafened: bool = false
 var participants = {}
@@ -34,7 +34,8 @@ func initialize_voice():
 	# Set up voice input bus
 	var voice_bus = AudioServer.get_bus_index("Voice")
 	if voice_bus == -1:
-		voice_bus = AudioServer.add_bus()
+		AudioServer.add_bus()
+		voice_bus = AudioServer.get_bus_count() - 1 # Get the index of the newly added bus
 		AudioServer.set_bus_name(voice_bus, "Voice")
 
 	# Configure input device
@@ -47,11 +48,11 @@ func initialize_voice():
 	if output_devices.size() > output_device:
 		AudioServer.set_output_device(output_devices[output_device])
 
-	is_connected = true
+	voice_connection_state = true
 	emit_signal("voice_connected")
 
 func join_voice_channel(channel_id: String):
-	if !spacetimedb_client or !is_connected:
+	if !spacetimedb_client or !voice_connection_state:
 		return
 
 	current_channel = channel_id
@@ -171,5 +172,5 @@ func set_output_device(device_index: int):
 
 func _exit_tree():
 	leave_voice_channel()
-	if is_connected:
+	if voice_connection_state:
 		emit_signal("voice_disconnected")

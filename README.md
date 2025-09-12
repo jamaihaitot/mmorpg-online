@@ -17,9 +17,10 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
 ## Current Status
 
 **Phase 3.4 - Integration** ✅ Complete
+
 - Client-server sync path implemented
 - WebSocket connection with configurable URL
-- Subscription parsing for real-time updates  
+- Subscription parsing for real-time updates
 - Movement reconciliation with server authority
 - Debug seeding for offline testing
 - Basic integration tests
@@ -29,16 +30,19 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
 ### Client (Godot)
 
 1. Navigate to the client directory:
+
    ```bash
    cd godot-client
    ```
 
 2. Run headless (for testing):
+
    ```bash
    godot --headless --path . --quit-after 10
    ```
 
 3. Run with debug seed (offline testing):
+
    ```bash
    # Windows PowerShell
    $env:SPACETIMEDB_URL='ws://localhost:3000'
@@ -57,11 +61,13 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
 ### Server (SpacetimeDB)
 
 1. Navigate to the server directory:
+
    ```bash
    cd spacetimedb-server
    ```
 
 2. Build the server:
+
    ```bash
    cargo build
    ```
@@ -76,18 +82,22 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
 ### SpacetimeDB Module Deployment
 
 1. **Install SpacetimeDB CLI** (if not already installed):
+
    ```bash
    cargo install spacetimedb-cli
    ```
 
 2. **Build the module**:
+
    ```bash
    cd spacetimedb-server
    spacetimedb-cli build
    ```
+
    This creates a WASM module ready for deployment.
 
 3. **Deploy to SpacetimeDB Cloud** (recommended):
+
    ```bash
    # Login to SpacetimeDB (first time only)
    spacetimedb-cli login
@@ -95,9 +105,11 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
    # Publish the module
    spacetimedb-cli publish mmorpg-online
    ```
+
    This will provide you with a database URL like `wss://mmorpg-online.spacetimedb.com`
 
 4. **Deploy to Local SpacetimeDB** (for development):
+
    ```bash
    # Start local SpacetimeDB instance
    spacetimedb-cli start
@@ -109,6 +121,7 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
 ### Client Configuration for Live Server
 
 1. **Update environment variables**:
+
    ```bash
    # Windows PowerShell
    $env:SPACETIMEDB_URL='wss://mmorpg-online.spacetimedb.com'
@@ -130,6 +143,7 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
 ### Validation
 
 1. **Check server deployment**:
+
    ```bash
    cd spacetimedb-server
    spacetimedb-cli logs mmorpg-online
@@ -182,16 +196,19 @@ godot --headless --check-only project.godot --quit-after 60
 ## Architecture
 
 ### Client (Godot)
+
 - **SpacetimedbClient**: WebSocket connection and message handling
 - **StateSyncManager**: Local state caching and signal emission
 - **PlayerMovement**: Input handling with server reconciliation
 - **Main**: Coordination and logging
 
 ### Server (SpacetimeDB/Rust)
+
 - **Tables**: Player, Monster, Humanoid, World, Coliseum, Item, Group
 - **Reducers**: Movement, combat, group management, world generation
 
 ### Communication Protocol
+
 - WebSocket JSON messages
 - Subscription-based real-time updates
 - Reducer calls for server actions

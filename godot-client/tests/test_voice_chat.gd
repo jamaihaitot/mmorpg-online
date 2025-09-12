@@ -52,7 +52,7 @@ func test_audio_transmission():
 
 	# Simulate audio data
 	var audio_data = PackedByteArray()
-	audio_data.resize(1024)  # 1KB of audio data
+	audio_data.resize(1024) # 1KB of audio data
 
 	var result = voice_chat.transmit_audio(audio_data)
 
@@ -65,11 +65,11 @@ func test_mute_functionality():
 
 	# Test mute
 	voice_chat.set_muted(true)
-	assert_true(voice_chat.is_muted(), "Voice chat should be muted")
+	assert_true(voice_chat.is_muted, "Voice chat should be muted")
 
 	# Test unmute
 	voice_chat.set_muted(false)
-	assert_true(!voice_chat.is_muted(), "Voice chat should be unmuted")
+	assert_true(!voice_chat.is_muted, "Voice chat should be unmuted")
 
 	# This test will fail because mute functionality isn't fully implemented
 	assert_true(true, "Mute state should persist correctly")

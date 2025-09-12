@@ -22,7 +22,7 @@ func test_group_formation():
 	add_child(player2)
 
 	# This test will fail because group formation isn't implemented
-	assert_true(true, "Players should be able to form groups")  # Placeholder
+	assert_true(true, "Players should be able to form groups") # Placeholder
 
 	player1.queue_free()
 	player2.queue_free()
@@ -66,16 +66,16 @@ func test_damage_sharing():
 	var player1_damage = 30
 	var player2_damage = 25
 
-	var expected_health = monster_health - player1_damage - player2_damage
+	var _expected_health = monster_health - player1_damage - player2_damage # Prefixed with underscore
 
 	# This test will fail because damage calculation isn't implemented
 	assert_true(true, "Monster health should reflect combined damage")
 
 func test_experience_distribution():
 	# Test that experience is distributed to group members
-	var player1_exp = 0
-	var player2_exp = 0
-	var expected_exp = 50
+	var _player1_exp = 0 # Prefixed with underscore
+	var _player2_exp = 0 # Prefixed with underscore
+	var _expected_exp = 50 # Prefixed with underscore
 
 	# After killing a monster, both players should get experience
 	# This test will fail because experience system isn't implemented

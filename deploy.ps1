@@ -1,7 +1,7 @@
 # Deployment script for MMORPG Online SpacetimeDB module (Windows)
 
 param(
-    [Parameter(Position=0)]
+    [Parameter(Position = 0)]
     [ValidateSet("local", "cloud")]
     [string]$ServerType = "cloud",
     
@@ -37,7 +37,8 @@ if (-not $spacetimeCliPath) {
     if (Test-Path $cargoPath) {
         $SpacetimeCli = $cargoPath
         Write-Warning "Using SpacetimeDB CLI from: $cargoPath"
-    } else {
+    }
+    else {
         Write-Warning "SpacetimeDB CLI not found. Installing..."
         cargo install spacetimedb-cli
         $SpacetimeCli = "$env:USERPROFILE\.cargo\bin\spacetimedb-cli.exe"
@@ -57,7 +58,8 @@ Write-Info "Building SpacetimeDB module..."
 
 if ($LASTEXITCODE -eq 0) {
     Write-Success "Module built successfully"
-} else {
+}
+else {
     Write-Error "Build failed"
     exit 1
 }
@@ -70,7 +72,8 @@ if ($ServerType -eq "local") {
     try {
         $response = Invoke-WebRequest -Uri "http://localhost:3000/health" -TimeoutSec 5 -ErrorAction Stop
         Write-Success "Local SpacetimeDB is running"
-    } catch {
+    }
+    catch {
         Write-Warning "Local SpacetimeDB not running. Please start it manually with: spacetimedb-cli start"
         Write-Warning "Continuing with deployment attempt..."
     }
@@ -82,12 +85,14 @@ if ($ServerType -eq "local") {
         Write-Success "Module deployed to local SpacetimeDB"
         Write-Host "🔗 Connection URL: ws://localhost:3000" -ForegroundColor Green
         Write-Host "🗄️  Database: $ModuleName" -ForegroundColor Green
-    } else {
+    }
+    else {
         Write-Error "Local deployment failed"
         exit 1
     }
     
-} elseif ($ServerType -eq "cloud") {
+}
+elseif ($ServerType -eq "cloud") {
     Write-Info "Deploying to SpacetimeDB Cloud..."
     
     # Check if user is logged in (simplified check)
@@ -104,7 +109,8 @@ if ($ServerType -eq "local") {
         Write-Success "Module deployed to SpacetimeDB Cloud"
         Write-Host "🔗 Connection URL: wss://$ModuleName.spacetimedb.com" -ForegroundColor Green
         Write-Host "🗄️  Database: $ModuleName" -ForegroundColor Green
-    } else {
+    }
+    else {
         Write-Error "Cloud deployment failed"
         exit 1
     }
@@ -123,7 +129,8 @@ if ($ServerType -eq "local") {
 Remove-Item env:SPACETIMEDB_DEBUG_SEED -ErrorAction SilentlyContinue
 Write-Host "Client configured for local SpacetimeDB" -ForegroundColor Green
 "@ | Out-File -FilePath $configFile -Encoding UTF8
-} else {
+}
+else {
     @"
 # Client configuration for SpacetimeDB Cloud
 `$env:SPACETIMEDB_URL='wss://$ModuleName.spacetimedb.com'
@@ -149,7 +156,8 @@ Write-Host "   cd godot-client && godot"
 Write-Host "3. Test the connection:"
 if ($ServerType -eq "local") {
     Write-Host "   godot --headless --path godot-client --quit-after 10"
-} else {
+}
+else {
     Write-Host "   `$env:SPACETIMEDB_URL='wss://$ModuleName.spacetimedb.com'; godot --headless --path godot-client --quit-after 10"
 }
 Write-Host ""

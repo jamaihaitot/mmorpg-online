@@ -44,8 +44,8 @@ func test_debug_seed_flow():
 
 func test_player_update_signal():
 	# Test that StateSyncManager emits player_state_updated signal
-	var signal_received = [false]  # Use array to allow modification from lambda
-	var received_data = [{}]
+	var signal_received = [false] # Use array to allow modification from lambda
+	var received_data = [ {}]
 	
 	# Connect to the signal
 	if state_sync_manager:
