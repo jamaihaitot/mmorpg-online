@@ -12,6 +12,7 @@ var spacetimedb_client
 var state_sync_manager
 var last_sent_position: Vector2
 var position_sync_threshold: float = 5.0 # Only sync if moved more than 5 units
+var reconcile_lerp_factor: float = 0.2  # 0..1, closer to 0 = smoother
 
 func _ready():
 	# Initialize Spacetimedb connection
@@ -79,7 +80,9 @@ func send_position_to_server():
 		spacetimedb_client.send_player_movement(player_id, position.x, position.y)
 
 func set_position_from_server(x: float, y: float):
-	position = Vector2(x, y)
+	var server_vec = Vector2(x, y)
+	# Smoothly approach server position to reduce visual pops
+	position = position.lerp(server_vec, reconcile_lerp_factor)
 	last_sent_position = position
 
 func _on_player_state_updated(player_data: Dictionary):

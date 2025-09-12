@@ -205,6 +205,21 @@ func handle_reducer_result(data: Dictionary):
 		var reducer_name = data.reducer
 		var result = data.result
 		print("Reducer ", reducer_name, " result: ", result)
+		# Minimal routing: if reducer returns updated row(s), emit as state_updated
+		match reducer_name:
+			"move_player":
+				if typeof(result) == TYPE_DICTIONARY:
+					emit_signal("state_updated", "players", result)
+				elif typeof(result) == TYPE_ARRAY:
+					for row in result:
+						if typeof(row) == TYPE_DICTIONARY:
+							emit_signal("state_updated", "players", row)
+			"generate_world":
+				if typeof(result) == TYPE_DICTIONARY:
+					emit_signal("state_updated", "worlds", result)
+			"enter_coliseum":
+				if typeof(result) == TYPE_DICTIONARY:
+					emit_signal("state_updated", "players", result)
 
 func handle_error(data: Dictionary):
 	var error_message = data.get("message", "Unknown error")
