@@ -71,6 +71,76 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
    cargo test
    ```
 
+## Deployment
+
+### SpacetimeDB Module Deployment
+
+1. **Install SpacetimeDB CLI** (if not already installed):
+   ```bash
+   cargo install spacetimedb-cli
+   ```
+
+2. **Build the module**:
+   ```bash
+   cd spacetimedb-server
+   spacetimedb-cli build
+   ```
+   This creates a WASM module ready for deployment.
+
+3. **Deploy to SpacetimeDB Cloud** (recommended):
+   ```bash
+   # Login to SpacetimeDB (first time only)
+   spacetimedb-cli login
+
+   # Publish the module
+   spacetimedb-cli publish mmorpg-online
+   ```
+   This will provide you with a database URL like `wss://mmorpg-online.spacetimedb.com`
+
+4. **Deploy to Local SpacetimeDB** (for development):
+   ```bash
+   # Start local SpacetimeDB instance
+   spacetimedb-cli start
+
+   # Publish to local instance
+   spacetimedb-cli publish --server local mmorpg-online
+   ```
+
+### Client Configuration for Live Server
+
+1. **Update environment variables**:
+   ```bash
+   # Windows PowerShell
+   $env:SPACETIMEDB_URL='wss://mmorpg-online.spacetimedb.com'
+   $env:SPACETIMEDB_DB='mmorpg-online'
+   # Remove debug seed for live connection
+   $env:SPACETIMEDB_DEBUG_SEED=''
+
+   # Linux/macOS
+   export SPACETIMEDB_URL='wss://mmorpg-online.spacetimedb.com'
+   export SPACETIMEDB_DB='mmorpg-online'
+   unset SPACETIMEDB_DEBUG_SEED
+   ```
+
+2. **Run the client**:
+   ```bash
+   godot --path ./godot-client
+   ```
+
+### Validation
+
+1. **Check server deployment**:
+   ```bash
+   cd spacetimedb-server
+   spacetimedb-cli logs mmorpg-online
+   ```
+
+2. **Test client connection**:
+   ```bash
+   # Run headless validation against live server
+   SPACETIMEDB_URL='wss://your-database.spacetimedb.com' godot --headless --path ./godot-client --quit-after 10
+   ```
+
 ## Configuration
 
 ### Environment Variables

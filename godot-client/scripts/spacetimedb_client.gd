@@ -56,13 +56,26 @@ func _ready():
 
 func initialize_connection():
 	websocket = WebSocketPeer.new()
-	var error = websocket.connect_to_url(server_url)
+	
+	var full_url = server_url
+	if not full_url.begins_with("ws://") and not full_url.begins_with("wss://"):
+		full_url = "ws://" + full_url
+		
+	# Add database name to URL path if not already present
+	if database_name != "" and not full_url.contains(database_name):
+		if full_url.ends_with("/"):
+			full_url = full_url + database_name
+		else:
+			full_url = full_url + "/" + database_name
+	
+	print("Attempting connection to: ", full_url)
+	var error = websocket.connect_to_url(full_url)
 	if error != OK:
-		emit_signal("connection_error", "Failed to connect to server: " + str(error))
+		emit_signal("connection_error", "Failed to initialize connection: " + str(error))
 		if auto_reconnect:
 			start_reconnect_timer()
 	else:
-		print("Connecting to Spacetimedb server at: ", server_url)
+		print("Connecting to Spacetimedb server at: ", full_url)
 		_connection_start_ms = Time.get_ticks_msec()
 
 func setup_reconnect_timer():
@@ -428,6 +441,72 @@ func _maybe_debug_seed_after_connect():
 		}
 		process_message(JSON.stringify(payload))
 		_debug_seeded = true
+
+# Enhanced connection management for live servers
+func get_connection_status() -> Dictionary:
+	var status = {}
+	if websocket:
+		var state = websocket.get_ready_state()
+		match state:
+			WebSocketPeer.STATE_CONNECTING:
+				status["state"] = "connecting"
+				status["message"] = "Connecting to server..."
+			WebSocketPeer.STATE_OPEN:
+				status["state"] = "connected"
+				status["message"] = "Connected to server"
+			WebSocketPeer.STATE_CLOSING:
+				status["state"] = "closing"
+				status["message"] = "Disconnecting..."
+			WebSocketPeer.STATE_CLOSED:
+				status["state"] = "disconnected"
+				status["message"] = "Disconnected from server"
+		status["reconnect_attempts"] = reconnect_attempts
+		status["max_attempts"] = max_reconnect_attempts
+		status["quality"] = get_connection_quality()
+	else:
+		status["state"] = "error"
+		status["message"] = "WebSocket not initialized"
+	return status
+
+func is_ready_for_live_connection() -> bool:
+	# Check if we're configured for live server (not debug mode)
+	var debug_seed = OS.get_environment("SPACETIMEDB_DEBUG_SEED")
+	if typeof(debug_seed) == TYPE_STRING and debug_seed == "1":
+		return false
+	# Check if we have a valid server URL
+	return server_url != "" and server_url != "ws://localhost:3000"
+
+func switch_to_live_server(live_server_url: String, db_name: String = ""):
+	print("Switching to live server: ", live_server_url)
+	# Disconnect from current server
+	if _is_connected:
+		websocket.close()
+	
+	# Update connection settings
+	server_url = live_server_url
+	if db_name != "":
+		database_name = db_name
+	
+	# Clear debug seed flag
+	_debug_seeded = false
+	
+	# Reconnect
+	initialize_connection()
+
+func validate_server_response() -> bool:
+	# This can be called after connection to validate we're talking to SpacetimeDB
+	# For now, just check if we got a valid connection
+	return _is_connected
+
+func get_deployment_info() -> Dictionary:
+	return {
+		"module_ready": true,
+		"server_url": server_url,
+		"database_name": database_name,
+		"debug_mode": OS.get_environment("SPACETIMEDB_DEBUG_SEED") == "1",
+		"auto_reconnect": auto_reconnect,
+		"connection_status": get_connection_status()
+	}
 
 func _maybe_debug_seed_bootstrap():
 	if _debug_seeded:
