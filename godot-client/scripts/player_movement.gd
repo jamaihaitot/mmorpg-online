@@ -9,11 +9,20 @@ extends CharacterBody2D
 var target_position: Vector2
 var is_moving: bool = false
 var spacetimedb_client
+var state_sync_manager
+var last_sent_position: Vector2
+var position_sync_threshold: float = 5.0 # Only sync if moved more than 5 units
 
 func _ready():
 	# Initialize Spacetimedb connection
 	spacetimedb_client = get_node("/root/SpacetimedbClient")
+	state_sync_manager = get_node("/root/StateSyncManager")
+
+	# Connect to state sync signals
+	state_sync_manager.connect("player_state_updated", Callable(self, "_on_player_state_updated"))
+
 	target_position = position
+	last_sent_position = position
 
 func _physics_process(delta):
 	# Handle input
@@ -40,8 +49,10 @@ func _physics_process(delta):
 		velocity = movement
 		move_and_slide()
 
-		# Send position update to server
-		send_position_to_server()
+		# Send position update to server if moved significantly
+		if position.distance_to(last_sent_position) > position_sync_threshold:
+			send_position_to_server()
+			last_sent_position = position
 
 func _input(event):
 	# Handle mouse/touch input for movement
@@ -64,16 +75,23 @@ func move_to_target():
 		velocity = Vector2.ZERO
 
 func send_position_to_server():
-	if spacetimedb_client:
-		var position_data = {
-			"player_id": player_id,
-			"x": position.x,
-			"y": position.y
-		}
-		spacetimedb_client.send_reducer("move_player", position_data)
+	if spacetimedb_client and spacetimedb_client.is_client_connected():
+		spacetimedb_client.send_player_movement(player_id, position.x, position.y)
 
 func set_position_from_server(x: float, y: float):
 	position = Vector2(x, y)
+	last_sent_position = position
+
+func _on_player_state_updated(player_data: Dictionary):
+	# Only update if this is our player and the position is different
+	if player_data.get("player_id", 0) == player_id:
+		var server_x = player_data.get("position_x", position.x)
+		var server_y = player_data.get("position_y", position.y)
+		var server_position = Vector2(server_x, server_y)
+
+		# Only update if server position is significantly different (to avoid jitter)
+		if position.distance_to(server_position) > 1.0:
+			set_position_from_server(server_x, server_y)
 
 func _on_ready():
 	print("Player movement script ready")

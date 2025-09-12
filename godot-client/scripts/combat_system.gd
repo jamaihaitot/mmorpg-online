@@ -12,11 +12,18 @@ signal entity_died(entity_id: int, entity_type: String)
 @export var attack_cooldown: float = 1.0
 
 var spacetimedb_client
+var state_sync_manager
 var last_attack_time = 0.0
 var in_combat = false
 
 func _ready():
 	spacetimedb_client = get_node("/root/SpacetimedbClient")
+	state_sync_manager = get_node("/root/StateSyncManager")
+
+	# Connect to state sync signals for real-time combat updates
+	state_sync_manager.connect("player_state_updated", Callable(self, "_on_entity_state_updated"))
+	state_sync_manager.connect("monster_state_updated", Callable(self, "_on_entity_state_updated"))
+	state_sync_manager.connect("humanoid_state_updated", Callable(self, "_on_entity_state_updated"))
 
 func _process(delta):
 	# Update attack cooldown
@@ -62,13 +69,36 @@ func attack_entity(entity_id: int, entity_type: String):
 	in_combat = true
 	emit_signal("combat_started", player_id, entity_id)
 
+func _on_entity_state_updated(entity_data: Dictionary):
+	var entity_id = entity_data.get("player_id", entity_data.get("monster_id", entity_data.get("humanoid_id", 0)))
+	var entity_health = entity_data.get("health", 100)
+
+	# Check if this affects our combat state
+	if entity_id == player_id:
+		if entity_health <= 0:
+			emit_signal("entity_died", player_id, "player")
+			in_combat = false
+	else:
+		# This is an enemy that died
+		if entity_health <= 0:
+			emit_signal("entity_died", entity_id, "enemy")
+			emit_signal("combat_ended", player_id, entity_id)
+			in_combat = false
+
 func find_nearest_enemy():
-	# This would query the Spacetimedb client for nearby entities
-	# For now, return a placeholder
-	if spacetimedb_client:
-		var nearby_entities = spacetimedb_client.get_nearby_entities(player_id)
-		if nearby_entities.size() > 0:
-			return nearby_entities[0]
+	# Get player position from state sync
+	var player_data = state_sync_manager.get_player(player_id)
+	if player_data.is_empty():
+		return null
+
+	var player_x = player_data.get("position_x", 0.0)
+	var player_y = player_data.get("position_y", 0.0)
+
+	# Get nearby entities from state sync
+	var nearby_entities = state_sync_manager.get_nearby_entities(player_x, player_y, 100.0, "all")
+
+	if nearby_entities.size() > 0:
+		return nearby_entities[0] # Return closest entity
 	return null
 
 func on_damage_received(attacker_id: int, damage: int, current_health: int):

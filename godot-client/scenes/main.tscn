@@ -1,13 +1,13 @@
-[gd_scene load_steps=2 format=3 uid="uid://b1q2r3s4t5u6v7w8x9y0z1a"]
+[gd_scene load_steps=3 format=3 uid="uid://deljlrf6g0oqa"]
 
-[ext_resource type="Script" path="res://scripts/main.gd" id="1"]
+[ext_resource type="Script" uid="uid://bykxb18fl8dja" path="res://scripts/main.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player_movement.tscn" id="2"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1")
 
 [node name="World" type="Node2D" parent="."]
 
-[node name="UI" type="CanvasLayer" parent="."]
+[node name="Player" parent="World" instance=ExtResource("2")]
 
-[node name="Player" type="Node2D" parent="World"]
-script = ExtResource("2")
+[node name="UI" type="CanvasLayer" parent="."]

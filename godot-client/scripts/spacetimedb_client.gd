@@ -1,0 +1,428 @@
+extends Node
+
+# Spacetimedb Client
+# Handles WebSocket connection to Spacetimedb server and real-time synchronization
+
+signal connected()
+signal disconnected()
+signal connection_error(error_message: String)
+signal reducer_called(reducer_name: String, args: Dictionary)
+signal state_updated(table_name: String, data: Dictionary)
+signal connection_quality_changed(quality: String)
+
+@export var server_url: String = "ws://localhost:3000"
+@export var database_name: String = "mmorpg_server"
+@export var auto_reconnect: bool = true
+@export var reconnect_delay: float = 3.0
+@export var max_reconnect_attempts: int = 10
+@export var heartbeat_interval: float = 30.0 # seconds
+
+var websocket: WebSocketPeer
+var _is_connected: bool = false
+var reconnect_timer: Timer
+var heartbeat_timer: Timer
+var pending_messages: Array = []
+var subscription_queries: Dictionary = {}
+var reconnect_attempts: int = 0
+var last_heartbeat: int = 0 # ms
+var _last_heartbeat_ack: int = 0 # ms
+var _missed_heartbeats: int = 0
+var _connection_start_ms: int = 0
+var _debug_seeded: bool = false
+
+func _ready():
+	# Avoid side effects during editor scans (e.g., `--check-only`).
+	if Engine.is_editor_hint():
+		return
+
+	# Allow overriding connection settings via environment variables
+	var env_url := OS.get_environment("SPACETIMEDB_URL")
+	if typeof(env_url) == TYPE_STRING and env_url != "":
+		server_url = env_url
+	var env_db := OS.get_environment("SPACETIMEDB_DB")
+	if typeof(env_db) == TYPE_STRING and env_db != "":
+		database_name = env_db
+
+	initialize_connection()
+	setup_reconnect_timer()
+	setup_heartbeat_timer()
+
+	var dbg = OS.get_environment("SPACETIMEDB_DEBUG_SEED")
+	var dbg_str = "<unset>"
+	if typeof(dbg) == TYPE_STRING and dbg != "":
+		dbg_str = dbg
+	print("[SpacetimedbClient] _ready, DEBUG_SEED= " + dbg_str)
+	_maybe_debug_seed_bootstrap()
+
+func initialize_connection():
+	websocket = WebSocketPeer.new()
+	var error = websocket.connect_to_url(server_url)
+	if error != OK:
+		emit_signal("connection_error", "Failed to connect to server: " + str(error))
+		if auto_reconnect:
+			start_reconnect_timer()
+	else:
+		print("Connecting to Spacetimedb server at: ", server_url)
+		_connection_start_ms = Time.get_ticks_msec()
+
+func setup_reconnect_timer():
+	reconnect_timer = Timer.new()
+	reconnect_timer.wait_time = reconnect_delay
+	reconnect_timer.one_shot = true
+	reconnect_timer.connect("timeout", Callable(self, "_on_reconnect_timeout"))
+	add_child(reconnect_timer)
+
+func setup_heartbeat_timer():
+	heartbeat_timer = Timer.new()
+	heartbeat_timer.wait_time = heartbeat_interval
+	heartbeat_timer.connect("timeout", Callable(self, "_on_heartbeat_timeout"))
+	add_child(heartbeat_timer)
+	heartbeat_timer.start()
+
+func _process(_delta):
+	if Engine.is_editor_hint():
+		return
+
+	if websocket:
+		websocket.poll()
+		var state = websocket.get_ready_state()
+		match state:
+			WebSocketPeer.STATE_OPEN:
+				if !_is_connected:
+					_is_connected = true
+					reconnect_attempts = 0
+					_missed_heartbeats = 0
+					_last_heartbeat_ack = Time.get_ticks_msec()
+					emit_signal("connected")
+					emit_signal("connection_quality_changed", get_connection_quality())
+					print("Connected to Spacetimedb server")
+					send_pending_messages()
+					if heartbeat_timer:
+						heartbeat_timer.start()
+					_process_incoming_packets()
+					_maybe_debug_seed_after_connect()
+			WebSocketPeer.STATE_CLOSED:
+				if _is_connected:
+					_is_connected = false
+					var error_code = websocket.get_close_code()
+					var error_reason = websocket.get_close_reason()
+					emit_signal("disconnected")
+					emit_signal("connection_error", "Connection closed: " + str(error_code) + " - " + error_reason)
+					print("Disconnected from Spacetimedb server: ", error_code, " - ", error_reason)
+					if auto_reconnect and reconnect_attempts < max_reconnect_attempts:
+						start_reconnect_timer()
+					else:
+						emit_signal("connection_error", "Max reconnection attempts reached")
+			WebSocketPeer.STATE_CONNECTING:
+				if _connection_start_ms > 0:
+					var now_ms = Time.get_ticks_msec()
+					if now_ms - _connection_start_ms > 10000:
+						emit_signal("connection_error", "Connection timeout")
+						if auto_reconnect and reconnect_attempts < max_reconnect_attempts:
+							start_reconnect_timer()
+						else:
+							emit_signal("connection_error", "Connection timeout - max attempts reached")
+
+	if websocket and websocket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_process_incoming_packets()
+
+	if _is_connected and heartbeat_timer:
+		var now_ms2 = Time.get_ticks_msec()
+		if now_ms2 - last_heartbeat > int(heartbeat_interval * 2000):
+			print("Heartbeat timeout - connection may be lost")
+			emit_signal("connection_error", "Heartbeat timeout")
+			force_reconnect()
+
+func _process_incoming_packets():
+	if websocket == null:
+		return
+	var count := websocket.get_available_packet_count()
+	while count > 0:
+		var pkt: PackedByteArray = websocket.get_packet()
+		if websocket.get_packet_error() == OK:
+			var text := pkt.get_string_from_utf8()
+			if text.length() > 0:
+				process_message(text)
+		else:
+			print_debug("[SpacetimedbClient] Packet error: ", websocket.get_packet_error())
+		count = websocket.get_available_packet_count()
+
+func process_message(message: String):
+	var json = JSON.new()
+	var error = json.parse(message)
+	if error != OK:
+		emit_signal("connection_error", "Failed to parse message: " + message)
+		return
+	var data = json.data
+	if typeof(data) != TYPE_DICTIONARY:
+		emit_signal("connection_error", "Invalid message format: " + str(data))
+		return
+	if data.has("type"):
+		match data.type:
+			"subscription_update":
+				handle_subscription_update(data)
+			"reducer_result":
+				handle_reducer_result(data)
+			"heartbeat_ack":
+				handle_heartbeat_response()
+			"error":
+				handle_error(data)
+			_:
+				print("Unknown message type: ", data.type)
+	else:
+		emit_signal("connection_error", "Message missing type field")
+
+func handle_subscription_update(data: Dictionary):
+	# { type: "subscription_update", table: "players", updates: [ {row|data|...}, ... ] }
+	# Snapshot fallback: { players: [ {...}, ... ] }
+	if data.has("table") and data.has("updates"):
+		var table_name: String = data.table
+		var updates = data.updates
+		if typeof(updates) == TYPE_ARRAY:
+			for update in updates:
+				var row: Dictionary = {}
+				if typeof(update) == TYPE_DICTIONARY:
+					if update.has("row") and typeof(update.row) == TYPE_DICTIONARY:
+						row = update.row
+					elif update.has("data") and typeof(update.data) == TYPE_DICTIONARY:
+						row = update.data
+					else:
+						row = update
+					emit_signal("state_updated", table_name, row)
+		else:
+			if typeof(updates) == TYPE_DICTIONARY:
+				emit_signal("state_updated", table_name, updates)
+		return
+	for k in ["players", "monsters", "humanoids", "worlds", "coliseums", "items", "groups"]:
+		if data.has(k) and typeof(data[k]) == TYPE_ARRAY:
+			for row_dict in data[k]:
+				if typeof(row_dict) == TYPE_DICTIONARY:
+					emit_signal("state_updated", k, row_dict)
+			return
+
+func handle_reducer_result(data: Dictionary):
+	if data.has("reducer") and data.has("result"):
+		var reducer_name = data.reducer
+		var result = data.result
+		print("Reducer ", reducer_name, " result: ", result)
+
+func handle_error(data: Dictionary):
+	var error_message = data.get("message", "Unknown error")
+	emit_signal("connection_error", error_message)
+	print("Spacetimedb error: ", error_message)
+
+func send_reducer(reducer_name: String, args: Dictionary = {}):
+	var message = {
+		"type": "call_reducer",
+		"reducer": reducer_name,
+		"args": args
+	}
+	send_message(message)
+	emit_signal("reducer_called", reducer_name, args)
+
+func subscribe_to_table(table_name: String, query: String = ""):
+	var message = {
+		"type": "subscribe",
+		"table": table_name,
+		"query": query
+	}
+	subscription_queries[table_name] = query
+	send_message(message)
+
+func unsubscribe_from_table(table_name: String):
+	var message = {
+		"type": "unsubscribe",
+		"table": table_name
+	}
+	subscription_queries.erase(table_name)
+	send_message(message)
+
+func send_message(message: Dictionary):
+	var json_string = JSON.stringify(message)
+	var packet = json_string.to_utf8_buffer()
+	if _is_connected:
+		var error = websocket.send(packet)
+		if error != OK:
+			print("Failed to send message: ", error)
+			pending_messages.append(packet)
+	else:
+		pending_messages.append(packet)
+
+func send_pending_messages():
+	while pending_messages.size() > 0:
+		var packet = pending_messages[0]
+		var error = websocket.send(packet)
+		if error == OK:
+			pending_messages.remove_at(0)
+		else:
+			print("Failed to send pending message: ", error)
+			break
+
+func start_reconnect_timer():
+	if reconnect_timer:
+		reconnect_timer.start()
+
+func _on_reconnect_timeout():
+	reconnect_attempts += 1
+	print("Reconnection attempt ", reconnect_attempts, "/", max_reconnect_attempts)
+	initialize_connection()
+
+func _on_heartbeat_timeout():
+	if _is_connected:
+		var current_time = Time.get_ticks_msec()
+		var time_since_last_ack = current_time - _last_heartbeat_ack
+		if time_since_last_ack > int(heartbeat_interval * 2000):
+			var old_quality = get_connection_quality()
+			_missed_heartbeats += 1
+			var new_quality = get_connection_quality()
+			if old_quality != new_quality:
+				emit_signal("connection_quality_changed", new_quality)
+			print("Heartbeat missed, count: ", _missed_heartbeats)
+			if _missed_heartbeats >= 3:
+				print("Too many missed heartbeats, forcing reconnection")
+				force_reconnect()
+				return
+		send_heartbeat()
+
+func send_heartbeat():
+	var heartbeat_message = {
+		"type": "heartbeat",
+		"timestamp": Time.get_ticks_msec()
+	}
+	send_message(heartbeat_message)
+	last_heartbeat = Time.get_ticks_msec()
+
+func force_reconnect():
+	print("Forcing reconnection...")
+	_missed_heartbeats = 0
+	disconnect_client()
+	initialize_connection()
+
+func handle_heartbeat_response():
+	_last_heartbeat_ack = Time.get_ticks_msec()
+	var old_missed = _missed_heartbeats
+	_missed_heartbeats = 0
+	if old_missed > 0:
+		emit_signal("connection_quality_changed", get_connection_quality())
+	print("Heartbeat acknowledged")
+
+func disconnect_client():
+	if websocket:
+		websocket.close()
+	_is_connected = false
+
+func is_client_connected() -> bool:
+	return _is_connected
+
+func get_connection_quality() -> String:
+	if !_is_connected:
+		return "disconnected"
+	if _missed_heartbeats == 0:
+		return "excellent"
+	elif _missed_heartbeats == 1:
+		return "good"
+	elif _missed_heartbeats == 2:
+		return "fair"
+	else:
+		return "poor"
+
+func get_connection_state() -> String:
+	if !websocket:
+		return "disconnected"
+	var base_state = ""
+	match websocket.get_ready_state():
+		WebSocketPeer.STATE_CONNECTING:
+			base_state = "connecting"
+		WebSocketPeer.STATE_OPEN:
+			base_state = "connected"
+		WebSocketPeer.STATE_CLOSING:
+			base_state = "closing"
+		WebSocketPeer.STATE_CLOSED:
+			base_state = "disconnected"
+		_:
+			base_state = "unknown"
+	if base_state == "connected":
+		var quality = get_connection_quality()
+		return base_state + " (" + quality + ")"
+	return base_state
+
+# Helper methods for common operations
+func send_player_movement(player_id: int, x: float, y: float):
+	send_reducer("move_player", {
+		"player_id": player_id,
+		"target_x": x,
+		"target_y": y
+	})
+
+func send_attack(player_id: int, target_id: int, target_type: String):
+	var reducer_name = ""
+	match target_type:
+		"monster":
+			reducer_name = "attack_monster"
+		"humanoid":
+			reducer_name = "attack_humanoid"
+		"player":
+			reducer_name = "player_vs_player"
+	if reducer_name != "":
+		send_reducer(reducer_name, {
+			"player_id": player_id,
+			"target_id": target_id
+		})
+
+func send_join_group(player_id: int, group_id: int):
+	send_reducer("join_group", {
+		"player_id": player_id,
+		"group_id": group_id
+	})
+
+func send_leave_group(player_id: int, group_id: int):
+	send_reducer("leave_group", {
+		"player_id": player_id,
+		"group_id": group_id
+	})
+
+func send_world_generation(world_id: int, world_name: String, width: float, height: float):
+	send_reducer("generate_world", {
+		"world_id": world_id,
+		"name": world_name,
+		"width": width,
+		"height": height,
+		"pvp_allowed": false
+	})
+
+func send_enter_coliseum(player_id: int, coliseum_id: int):
+	send_reducer("enter_coliseum", {
+		"player_id": player_id,
+		"coliseum_id": coliseum_id
+	})
+
+# Debug seed helpers
+func _maybe_debug_seed_after_connect():
+	print("[SpacetimedbClient] _maybe_debug_seed_after_connect entered")
+	if _debug_seeded:
+		return
+	var debug_seed_flag = OS.get_environment("SPACETIMEDB_DEBUG_SEED")
+	if typeof(debug_seed_flag) == TYPE_STRING and debug_seed_flag == "1":
+		print("[SpacetimedbClient] Debug seeding players snapshot")
+		var payload = {
+			"type": "subscription_update",
+			"table": "players",
+			"updates": [
+				{"row": {"player_id": 1, "position_x": 10.0, "position_y": 5.0, "hp": 100, "name": "TestPlayer"}}
+			]
+		}
+		process_message(JSON.stringify(payload))
+		_debug_seeded = true
+
+func _maybe_debug_seed_bootstrap():
+	if _debug_seeded:
+		return
+	var debug_seed_flag = OS.get_environment("SPACETIMEDB_DEBUG_SEED")
+	if typeof(debug_seed_flag) == TYPE_STRING and debug_seed_flag == "1":
+		print("[SpacetimedbClient] Scheduling debug seed timer")
+		var t := Timer.new()
+		t.wait_time = 0.2
+		t.one_shot = true
+		add_child(t)
+		t.connect("timeout", Callable(self, "_maybe_debug_seed_after_connect"))
+		t.start()
