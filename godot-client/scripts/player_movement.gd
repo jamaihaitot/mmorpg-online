@@ -12,7 +12,7 @@ var spacetimedb_client
 var state_sync_manager
 var last_sent_position: Vector2
 var position_sync_threshold: float = 5.0 # Only sync if moved more than 5 units
-var reconcile_lerp_factor: float = 0.2  # 0..1, closer to 0 = smoother
+var reconcile_lerp_factor: float = 0.2 # 0..1, closer to 0 = smoother
 
 func _ready():
 	# Initialize Spacetimedb connection

@@ -20,6 +20,7 @@ func run_all_tests():
 	run_test("res://tests/test_world_generation.gd")
 	run_test("res://tests/test_pvp_coliseum.gd")
 	run_test("res://tests/test_skill_balance.gd")
+	run_test("res://tests/test_integration.gd")
 
 	print("\nTest Results:")
 	print("Passed: ", tests_passed)
