@@ -61,14 +61,15 @@ func initialize_connection():
 	if not full_url.begins_with("ws://") and not full_url.begins_with("wss://"):
 		full_url = "ws://" + full_url
 		
-	# Add database name to URL path if not already present
-	if database_name != "" and not full_url.contains(database_name):
+	# SpacetimeDB WebSocket endpoint format
+	if not full_url.ends_with("/ws"):
 		if full_url.ends_with("/"):
-			full_url = full_url + database_name
+			full_url = full_url + "ws"
 		else:
-			full_url = full_url + "/" + database_name
+			full_url = full_url + "/ws"
 	
 	print("Attempting connection to: ", full_url)
+	print("Database name: ", database_name)
 	var error = websocket.connect_to_url(full_url)
 	if error != OK:
 		emit_signal("connection_error", "Failed to initialize connection: " + str(error))
@@ -110,6 +111,8 @@ func _process(_delta):
 					emit_signal("connection_quality_changed", get_connection_quality())
 					print("Connected to Spacetimedb server")
 					send_pending_messages()
+					# Send database initialization message
+					send_database_init()
 					if heartbeat_timer:
 						heartbeat_timer.start()
 					_process_incoming_packets()
@@ -266,6 +269,10 @@ func unsubscribe_from_table(table_name: String):
 	send_message(message)
 
 func send_message(message: Dictionary):
+	# Add database name to message if not already present
+	if database_name != "" and not message.has("database"):
+		message["database"] = database_name
+		
 	var json_string = JSON.stringify(message)
 	var packet = json_string.to_utf8_buffer()
 	if _is_connected:
@@ -285,6 +292,22 @@ func send_pending_messages():
 		else:
 			print("Failed to send pending message: ", error)
 			break
+
+func send_database_init():
+	# Send database identification message for SpacetimeDB
+	var init_message = {
+		"type": "init",
+		"database": database_name
+	}
+	print("Sending database init for: ", database_name)
+	send_message(init_message)
+	
+	# Subscribe to essential tables after database init
+	await get_tree().create_timer(1.0).timeout  # Wait a moment for init to process
+	subscribe_to_table("players")
+	subscribe_to_table("monsters")  
+	subscribe_to_table("worlds")
+	print("Subscribed to essential tables")
 
 func start_reconnect_timer():
 	if reconnect_timer:
