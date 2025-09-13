@@ -1,10 +1,34 @@
-extends "res://scripts/test_runner.gd"
+extends Node
 
 # Integration test for cooperative combat
 # This test should fail because the implementation doesn't exist yet
 
 var passed = 0
 var failed = 0
+
+func assert_true(condition, message):
+	if condition:
+		passed += 1
+		print("PASS: " + message)
+	else:
+		failed += 1
+		print("FAIL: " + message)
+
+func assert_false(condition, message):
+	if not condition:
+		passed += 1
+		print("PASS: " + message)
+	else:
+		failed += 1
+		print("FAIL: " + message)
+
+func assert_equal(expected, actual, message):
+	if expected == actual:
+		passed += 1
+		print("PASS: " + message)
+	else:
+		failed += 1
+		print("FAIL: " + message + " (expected: " + str(expected) + ", actual: " + str(actual) + ")")
 
 func run_tests():
 	print("Running cooperative combat tests...")

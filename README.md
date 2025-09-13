@@ -91,7 +91,7 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
 
    ```bash
    cd spacetimedb-server
-   spacetimedb-cli build
+   spacetime build
    ```
 
    This creates a WASM module ready for deployment.
@@ -100,10 +100,10 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
 
    ```bash
    # Login to SpacetimeDB (first time only)
-   spacetimedb-cli login
+   spacetime login
 
    # Publish the module
-   spacetimedb-cli publish mmorpg-online
+   spacetime publish mmorpg-online
    ```
 
    This will provide you with a database URL like `wss://mmorpg-online.spacetimedb.com`
@@ -112,10 +112,10 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
 
    ```bash
    # Start local SpacetimeDB instance
-   spacetimedb-cli start
+   spacetime start
 
    # Publish to local instance
-   spacetimedb-cli publish --server local mmorpg-online
+   spacetime publish --server local mmorpg-online
    ```
 
 ### Client Configuration for Live Server
@@ -146,7 +146,7 @@ A multiplayer RPG game built with Godot 4.4.1 and SpacetimeDB backend.
 
    ```bash
    cd spacetimedb-server
-   spacetimedb-cli logs mmorpg-online
+   spacetime logs mmorpg-online
    ```
 
 2. **Test client connection**:

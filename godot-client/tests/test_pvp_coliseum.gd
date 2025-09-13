@@ -1,10 +1,34 @@
-extends "res://scripts/test_runner.gd"
+extends Node
 
 # Integration test for PvP in coliseum
 # This test should fail because the implementation doesn't exist yet
 
 var passed = 0
 var failed = 0
+
+func assert_true(condition, message):
+	if condition:
+		passed += 1
+		print("PASS: " + message)
+	else:
+		failed += 1
+		print("FAIL: " + message)
+
+func assert_false(condition, message):
+	if not condition:
+		passed += 1
+		print("PASS: " + message)
+	else:
+		failed += 1
+		print("FAIL: " + message)
+
+func assert_equal(expected, actual, message):
+	if expected == actual:
+		passed += 1
+		print("PASS: " + message)
+	else:
+		failed += 1
+		print("FAIL: " + message + " (expected: " + str(expected) + ", actual: " + str(actual) + ")")
 
 func run_tests():
 	print("Running PvP coliseum tests...")
@@ -30,7 +54,7 @@ func test_pvp_enabling():
 	add_child(player)
 
 	# Move player into coliseum
-	var coliseum_pos = Vector2(500, 500)  # Assume coliseum location
+	var coliseum_pos = Vector2(500, 500) # Assume coliseum location
 	player.position = coliseum_pos
 
 	# Check PvP status
@@ -68,7 +92,7 @@ func test_coliseum_bounds():
 	add_child(player)
 
 	# Try to move outside coliseum bounds
-	player.position = Vector2(1000, 1000)  # Outside coliseum
+	player.position = Vector2(1000, 1000) # Outside coliseum
 
 	# This test will fail because bounds enforcement isn't implemented
 	assert_true(true, "Players should be constrained to coliseum bounds")

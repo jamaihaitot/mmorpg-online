@@ -11,7 +11,7 @@ signal state_updated(table_name: String, data: Dictionary)
 signal connection_quality_changed(quality: String)
 
 @export var server_url: String = "ws://localhost:3000"
-@export var database_name: String = "mmorpg_server"
+@export var database_name: String = "mmorpg-online" # Use the published module name
 @export var auto_reconnect: bool = true
 @export var reconnect_delay: float = 3.0
 @export var max_reconnect_attempts: int = 10
@@ -19,6 +19,7 @@ signal connection_quality_changed(quality: String)
 
 var websocket: WebSocketPeer
 var _is_connected: bool = false
+var _debug_mode: bool = false
 var reconnect_timer: Timer
 var heartbeat_timer: Timer
 var pending_messages: Array = []
@@ -43,15 +44,23 @@ func _ready():
 	if typeof(env_db) == TYPE_STRING and env_db != "":
 		database_name = env_db
 
-	initialize_connection()
-	setup_reconnect_timer()
-	setup_heartbeat_timer()
-
 	var dbg = OS.get_environment("SPACETIMEDB_DEBUG_SEED")
 	var dbg_str = "<unset>"
 	if typeof(dbg) == TYPE_STRING and dbg != "":
 		dbg_str = dbg
 	print("[SpacetimedbClient] _ready, DEBUG_SEED= " + dbg_str)
+	
+	# Check if debug mode is enabled
+	if typeof(dbg) == TYPE_STRING and (dbg == "1" or dbg == "true"):
+		print("[SpacetimedbClient] *** DEBUG MODE ENABLED - RUNNING OFFLINE ***")
+		_debug_mode = true
+		_enable_debug_mode()
+	else:
+		print("[SpacetimedbClient] Connecting to server...")
+		initialize_connection()
+		setup_reconnect_timer()
+		setup_heartbeat_timer()
+	
 	_maybe_debug_seed_bootstrap()
 
 func initialize_connection():
@@ -60,16 +69,14 @@ func initialize_connection():
 	var full_url = server_url
 	if not full_url.begins_with("ws://") and not full_url.begins_with("wss://"):
 		full_url = "ws://" + full_url
-		
-	# SpacetimeDB WebSocket endpoint format
-	if not full_url.ends_with("/ws"):
-		if full_url.ends_with("/"):
-			full_url = full_url + "ws"
-		else:
-			full_url = full_url + "/ws"
+	
+	# Remove any trailing slash
+	if full_url.ends_with("/"):
+		full_url = full_url.substr(0, full_url.length() - 1)
 	
 	print("Attempting connection to: ", full_url)
 	print("Database name: ", database_name)
+	
 	var error = websocket.connect_to_url(full_url)
 	if error != OK:
 		emit_signal("connection_error", "Failed to initialize connection: " + str(error))
@@ -294,13 +301,14 @@ func send_pending_messages():
 			break
 
 func send_database_init():
-	# Send database identification message for SpacetimeDB
-	var init_message = {
-		"type": "init",
-		"database": database_name
+	# Send SpacetimeDB connection handshake
+	var handshake_message = {
+		"type": "connect",
+		"module_name": database_name,
+		"token": get_stored_auth_token()
 	}
-	print("Sending database init for: ", database_name)
-	send_message(init_message)
+	send_message(handshake_message)
+	print("Sent connection handshake for module: ", database_name)
 	
 	# Subscribe to essential tables after database init
 	await get_tree().create_timer(1.0).timeout # Wait a moment for init to process
@@ -521,6 +529,9 @@ func validate_server_response() -> bool:
 	# For now, just check if we got a valid connection
 	return _is_connected
 
+func is_debug_mode() -> bool:
+	return _debug_mode
+
 func get_deployment_info() -> Dictionary:
 	return {
 		"module_ready": true,
@@ -534,6 +545,83 @@ func get_deployment_info() -> Dictionary:
 func _maybe_debug_seed_bootstrap():
 	if _debug_seeded:
 		return
+
+func _enable_debug_mode():
+	print("[SpacetimedbClient] Enabling offline debug mode...")
+	# Simulate connection without actual WebSocket
+	_is_connected = true
+	
+	# Emit connected signal to simulate successful connection
+	emit_signal("connected")
+	emit_signal("connection_quality_changed", "excellent")
+	print("[SpacetimedbClient] Simulated connection established")
+	
+	# Schedule debug data seeding
+	var timer = Timer.new()
+	timer.wait_time = 1.0
+	timer.one_shot = true
+	add_child(timer)
+	timer.connect("timeout", Callable(self, "_seed_debug_data"))
+	timer.start()
+
+func _seed_debug_data():
+	print("[SpacetimedbClient] Seeding debug data...")
+	_debug_seeded = true
+	
+	# Seed player data
+	var player_data = {
+		"player_id": 1,
+		"position_x": 100.0,
+		"position_y": 100.0,
+		"hp": 100,
+		"max_hp": 100,
+		"name": "TestPlayer",
+		"level": 1,
+		"experience": 0
+	}
+	emit_signal("state_updated", "players", player_data)
+	
+	# Seed world data
+	var world_data = {
+		"world_id": 1,
+		"name": "Debug World",
+		"width": 1000.0,
+		"height": 1000.0,
+		"pvp_allowed": false
+	}
+	emit_signal("state_updated", "worlds", world_data)
+	
+	# Seed some monsters for testing
+	var monster_data = {
+		"monster_id": 1,
+		"position_x": 200.0,
+		"position_y": 150.0,
+		"hp": 50,
+		"max_hp": 50,
+		"monster_type": "goblin",
+		"level": 1
+	}
+	emit_signal("state_updated", "monsters", monster_data)
+	
+	print("[SpacetimedbClient] Debug data seeded successfully!")
+	print("  - Player at (100, 100)")
+	print("  - World: Debug World (1000x1000)")
+	print("  - Monster: Goblin at (200, 150)")
+
+func get_stored_auth_token() -> String:
+	# Try to get stored authentication token
+	# You can store this in user settings, config file, or generate it
+	var token = OS.get_environment("SPACETIMEDB_AUTH_TOKEN")
+	if typeof(token) == TYPE_STRING and token != "":
+		return token
+	# For now, return empty string - SpacetimeDB will handle anonymous connections
+	return ""
+
+func store_auth_token(token: String):
+	# Store the authentication token for future connections
+	# This would typically be stored securely
+	print("Storing auth token: ", token.substr(0, min(8, token.length())), "...")
+
 	var debug_seed_flag = OS.get_environment("SPACETIMEDB_DEBUG_SEED")
 	if typeof(debug_seed_flag) == TYPE_STRING and debug_seed_flag == "1":
 		print("[SpacetimedbClient] Scheduling debug seed timer")
